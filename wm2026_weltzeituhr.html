@@ -1,0 +1,278 @@
+
+<h2 class="sr-only">WM 2026 Weltzeitanzeige – Alle Austragungsorte im Vergleich zu Wiesbaden (MESZ)</h2>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans)}
+.header{padding:1.5rem 1rem 0.5rem;text-align:center}
+.header h1{font-size:20px;font-weight:500;color:var(--color-text-primary)}
+.header p{font-size:13px;color:var(--color-text-secondary);margin-top:4px}
+.wiesb-block{padding:0.75rem 1rem;display:flex;justify-content:center}
+.wiesb-card{background:var(--color-background-secondary);border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-lg);padding:1rem 2rem;text-align:center;min-width:220px}
+.wiesb-card .city{font-size:13px;font-weight:500;color:var(--color-text-secondary);letter-spacing:.04em;text-transform:uppercase}
+.wiesb-card .dtime{font-size:32px;font-weight:500;color:var(--color-text-primary);font-variant-numeric:tabular-nums}
+.wiesb-card .dtz{font-size:12px;color:var(--color-text-tertiary);margin-top:2px}
+.zones{padding:0 1rem 1rem}
+.zone-label{font-size:11px;font-weight:500;color:var(--color-text-tertiary);letter-spacing:.06em;text-transform:uppercase;padding:0.75rem 0 0.4rem;border-top:0.5px solid var(--color-border-tertiary);margin-top:0.5rem}
+.venues-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.venue-card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:0.75rem;cursor:pointer;transition:border-color .15s;position:relative;overflow:hidden}
+.venue-card:hover{border-color:var(--color-border-secondary)}
+.venue-card.active{border-color:#378ADD;border-width:1.5px}
+.vc-top{display:flex;align-items:flex-start;gap:10px}
+.analog-wrap{flex-shrink:0}
+.analog-wrap canvas{display:block}
+.vc-info{flex:1;min-width:0}
+.vc-city{font-size:12px;font-weight:500;color:var(--color-text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vc-stadium{font-size:11px;color:var(--color-text-secondary);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vc-time{font-size:18px;font-weight:500;color:var(--color-text-primary);font-variant-numeric:tabular-nums;margin-top:4px}
+.vc-diff{font-size:11px;color:var(--color-text-tertiary);margin-top:1px}
+.match-badge{margin-top:8px;background:var(--color-background-info);border-radius:4px;padding:4px 7px}
+.match-badge .mb-time{font-size:10px;color:var(--color-text-info);font-weight:500}
+.match-badge .mb-match{font-size:11px;color:var(--color-text-primary);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#e24b4a;margin-right:4px;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.upcoming-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#1D9E75;margin-right:4px}
+</style>
+
+<div class="header">
+  <h1>⚽ WM 2026 – Weltzeituhr</h1>
+  <p>Alle Austragungsorte im Vergleich zu Wiesbaden · Aktualisiert live</p>
+</div>
+
+<div class="wiesb-block">
+  <div class="wiesb-card">
+    <div class="city">📍 Wiesbaden (MESZ)</div>
+    <div class="dtime" id="wiesb-time">--:--:--</div>
+    <div class="dtz">UTC+2 · Mitteleuropäische Sommerzeit</div>
+  </div>
+</div>
+
+<div class="zones" id="zones-container"></div>
+
+<script>
+const VENUES = [
+  {city:"Mexiko-Stadt",stadium:"Mexiko-Stadt-Stadion (Aztekenstadion)",utcOff:-6,zone:"Mexiko (CDT, UTC−6)",country:"MX",matches:[
+    {date:"2026-06-11",localH:21,localM:0,teams:"Mexiko – Südafrika",type:"group"},
+    {date:"2026-06-15",localH:21,localM:0,teams:"Mexiko – Tschechien (2. Spieltag)",type:"group"}
+  ]},
+  {city:"Guadalajara",stadium:"Guadalajara-Stadion (Estadio Akron)",utcOff:-6,zone:"Mexiko (CDT, UTC−6)",country:"MX",matches:[
+    {date:"2026-06-11",localH:22,localM:0,teams:"Südkorea – Tschechien",type:"group"}
+  ]},
+  {city:"Monterrey",stadium:"Monterrey-Stadion (Estadio BBVA)",utcOff:-6,zone:"Mexiko (CDT, UTC−6)",country:"MX",matches:[
+    {date:"2026-06-12",localH:21,localM:0,teams:"Argentinien – Albanien",type:"group"}
+  ]},
+  {city:"Toronto",stadium:"Toronto-Stadion (BMO Field)",utcOff:-4,zone:"Ostküste (EDT, UTC−4)",country:"CA",matches:[
+    {date:"2026-06-11",localH:21,localM:0,teams:"Kanada – Bosnien-H.",type:"group"},
+    {date:"2026-06-20",localH:16,localM:0,teams:"Deutschland – Elfenbeinküste",type:"group"}
+  ]},
+  {city:"Vancouver",stadium:"Vancouver-Stadion (BC Place)",utcOff:-7,zone:"Westküste (PDT, UTC−7)",country:"CA",matches:[
+    {date:"2026-06-12",localH:21,localM:0,teams:"Australien – ...",type:"group"}
+  ]},
+  {city:"New York / NJ",stadium:"New-York-NJ-Stadion (MetLife)",utcOff:-4,zone:"Ostküste (EDT, UTC−4)",country:"US",matches:[
+    {date:"2026-07-19",localH:15,localM:0,teams:"🏆 Finale",type:"final"},
+    {date:"2026-06-25",localH:16,localM:0,teams:"Deutschland – Gruppe E (3. Spieltag)",type:"group"}
+  ]},
+  {city:"Boston",stadium:"Boston-Stadion (Gillette Stadium)",utcOff:-4,zone:"Ostküste (EDT, UTC−4)",country:"US",matches:[
+    {date:"2026-06-13",localH:21,localM:0,teams:"Haiti – Schottland",type:"group"},
+    {date:"2026-07-09",localH:16,localM:0,teams:"Viertelfinale",type:"knockout"}
+  ]},
+  {city:"Miami",stadium:"Miami-Stadion (Hard Rock Stadium)",utcOff:-4,zone:"Ostküste (EDT, UTC−4)",country:"US",matches:[
+    {date:"2026-07-18",localH:15,localM:0,teams:"Spiel um Platz 3",type:"knockout"}
+  ]},
+  {city:"Atlanta",stadium:"Atlanta-Stadion (Mercedes-Benz)",utcOff:-4,zone:"Ostküste (EDT, UTC−4)",country:"US",matches:[
+    {date:"2026-06-15",localH:12,localM:0,teams:"Spanien – Kap Verde",type:"group"},
+    {date:"2026-07-15",localH:15,localM:0,teams:"Halbfinale",type:"knockout"}
+  ]},
+  {city:"Philadelphia",stadium:"Philadelphia-Stadion (Lincoln Financial)",utcOff:-4,zone:"Ostküste (EDT, UTC−4)",country:"US",matches:[
+    {date:"2026-06-14",localH:12,localM:0,teams:"Gruppenphase",type:"group"}
+  ]},
+  {city:"Dallas",stadium:"Dallas-Stadion (AT&T Stadium)",utcOff:-5,zone:"Zentral (CDT, UTC−5)",country:"US",matches:[
+    {date:"2026-06-14",localH:19,localM:0,teams:"Deutschland – Curaçao",type:"group"},
+    {date:"2026-07-15",localH:12,localM:0,teams:"Halbfinale",type:"knockout"}
+  ]},
+  {city:"Houston",stadium:"Houston-Stadion (NRG Stadium)",utcOff:-5,zone:"Zentral (CDT, UTC−5)",country:"US",matches:[
+    {date:"2026-06-14",localH:13,localM:0,teams:"Deutschland – Curaçao (Houston)",type:"group"}
+  ]},
+  {city:"Kansas City",stadium:"Kansas City-Stadion (Arrowhead)",utcOff:-5,zone:"Zentral (CDT, UTC−5)",country:"US",matches:[
+    {date:"2026-06-13",localH:19,localM:0,teams:"Gruppenphase",type:"group"}
+  ]},
+  {city:"Los Angeles",stadium:"Los Angeles-Stadion (SoFi Stadium)",utcOff:-7,zone:"Westküste (PDT, UTC−7)",country:"US",matches:[
+    {date:"2026-06-12",localH:21,localM:0,teams:"USA – Paraguay",type:"group"}
+  ]},
+  {city:"San Francisco",stadium:"San Francisco-Stadion (Levi's Stadium)",utcOff:-7,zone:"Westküste (PDT, UTC−7)",country:"US",matches:[
+    {date:"2026-06-13",localH:15,localM:0,teams:"Katar – Schweiz",type:"group"}
+  ]},
+  {city:"Seattle",stadium:"Seattle-Stadion (Lumen Field)",utcOff:-7,zone:"Westküste (PDT, UTC−7)",country:"US",matches:[
+    {date:"2026-06-13",localH:18,localM:0,teams:"USA – ...",type:"group"}
+  ]}
+];
+
+const ZONE_ORDER=["Mexiko (CDT, UTC−6)","Ostküste (EDT, UTC−4)","Zentral (CDT, UTC−5)","Westküste (PDT, UTC−7)"];
+const ZONE_DESCS={"Mexiko (CDT, UTC−6)":"−7h zu Wiesbaden","Ostküste (EDT, UTC−4)":"−6h zu Wiesbaden","Zentral (CDT, UTC−5)":"−7h zu Wiesbaden","Westküste (PDT, UTC−7)":"−9h zu Wiesbaden"};
+const FLAGS={"MX":"🇲🇽","CA":"🇨🇦","US":"🇺🇸"};
+
+function getNow(){return new Date()}
+function getLocalTime(utcOff){
+  const now=getNow();
+  const utc=now.getTime()+now.getTimezoneOffset()*60000;
+  return new Date(utc+utcOff*3600000);
+}
+function getMESZ(){
+  const now=getNow();
+  const utc=now.getTime()+now.getTimezoneOffset()*60000;
+  return new Date(utc+2*3600000);
+}
+function pad2(n){return String(n).padStart(2,'0')}
+function fmtTime(d){return pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds())}
+function fmtTimeShort(d){return pad2(d.getHours())+':'+pad2(d.getMinutes())}
+function todayStr(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())}
+
+function getMatchStatus(venue){
+  const mesz=getMESZ();
+  const todayM=todayStr(mesz);
+  let upcoming=null,live=null;
+  for(const m of venue.matches){
+    const localT=getLocalTime(venue.utcOff);
+    const localD=new Date(localT.getTime());
+    const [yr,mo,dy]=m.date.split('-').map(Number);
+    const matchStart=new Date(Date.UTC(yr,mo-1,dy,m.localH-venue.utcOff,m.localM));
+    const matchEnd=new Date(matchStart.getTime()+120*60000);
+    const nowUtc=new Date();
+    if(nowUtc>=matchStart&&nowUtc<=matchEnd){live=m;break}
+    if(nowUtc<matchStart){
+      const diffMin=(matchStart-nowUtc)/60000;
+      if(diffMin<24*60){if(!upcoming||matchStart<new Date(upcoming._start))upcoming={...m,_start:matchStart.getTime()}}
+    }
+  }
+  if(live)return{type:'live',match:live};
+  if(upcoming){
+    const meszStart=new Date(upcoming._start);
+    return{type:'upcoming',match:upcoming,meszTime:fmtTimeShort(meszStart)};
+  }
+  const todayMatches=venue.matches.filter(m2=>{
+    const[yr,mo,dy]=m2.date.split('-').map(Number);
+    const ms=new Date(Date.UTC(yr,mo-1,dy,m2.localH-venue.utcOff,m2.localM));
+    const me=new Date(ms.getTime()+120*60000);
+    return new Date()<ms&&ms.getTime()-new Date().getTime()<48*3600000;
+  });
+  if(todayMatches.length){
+    const m2=todayMatches[0];
+    const[yr,mo,dy]=m2.date.split('-').map(Number);
+    const ms=new Date(Date.UTC(yr,mo-1,dy,m2.localH-venue.utcOff,m2.localM));
+    return{type:'upcoming',match:m2,meszTime:fmtTimeShort(ms)};
+  }
+  return null;
+}
+
+function drawAnalog(canvas,h,m,s,size){
+  const ctx=canvas.getContext('2d');
+  const dpr=window.devicePixelRatio||1;
+  const r=size/2;
+  canvas.width=size*dpr;canvas.height=size*dpr;
+  canvas.style.width=size+'px';canvas.style.height=size+'px';
+  ctx.scale(dpr,dpr);
+  const isDark=matchMedia('(prefers-color-scheme: dark)').matches;
+  const faceCol=isDark?'#2C2C2A':'#F1EFE8';
+  const rimCol=isDark?'rgba(255,255,255,.18)':'rgba(0,0,0,.15)';
+  const handCol=isDark?'#F1EFE8':'#2C2C2A';
+  const secCol='#378ADD';
+  ctx.clearRect(0,0,size,size);
+  ctx.beginPath();ctx.arc(r,r,r-1,0,Math.PI*2);ctx.fillStyle=faceCol;ctx.fill();
+  ctx.beginPath();ctx.arc(r,r,r-1,0,Math.PI*2);ctx.strokeStyle=rimCol;ctx.lineWidth=1;ctx.stroke();
+  for(let i=0;i<12;i++){
+    const a=(i/12)*Math.PI*2-Math.PI/2;
+    const inner=r*0.82,outer=r*0.92;
+    ctx.beginPath();
+    ctx.moveTo(r+Math.cos(a)*inner,r+Math.sin(a)*inner);
+    ctx.lineTo(r+Math.cos(a)*outer,r+Math.sin(a)*outer);
+    ctx.strokeStyle=rimCol;ctx.lineWidth=1.2;ctx.stroke();
+  }
+  function hand(angle,length,width,color){
+    ctx.save();ctx.translate(r,r);ctx.rotate(angle);
+    ctx.beginPath();ctx.moveTo(-width/2,4);ctx.lineTo(-width/2,-length);
+    ctx.lineTo(width/2,-length);ctx.lineTo(width/2,4);
+    ctx.fillStyle=color;ctx.fill();ctx.restore();
+  }
+  const hA=((h%12)/12+m/720)*Math.PI*2-Math.PI/2;
+  const mA=(m/60+s/3600)*Math.PI*2-Math.PI/2;
+  const sA=(s/60)*Math.PI*2-Math.PI/2;
+  hand(hA,r*0.52,2.2,handCol);
+  hand(mA,r*0.7,1.5,handCol);
+  ctx.save();ctx.translate(r,r);ctx.rotate(sA);
+  ctx.beginPath();ctx.moveTo(0,r*0.18);ctx.lineTo(0,-r*0.76);
+  ctx.strokeStyle=secCol;ctx.lineWidth=1;ctx.stroke();
+  ctx.restore();
+  ctx.beginPath();ctx.arc(r,r,2.5,0,Math.PI*2);ctx.fillStyle=secCol;ctx.fill();
+}
+
+function renderAll(){
+  const wCard=document.getElementById('wiesb-time');
+  const meszNow=getMESZ();
+  if(wCard)wCard.textContent=fmtTime(meszNow);
+  const cards=document.querySelectorAll('.venue-card');
+  cards.forEach(card=>{
+    const idx=parseInt(card.dataset.idx);
+    const v=VENUES[idx];
+    const lt=getLocalTime(v.utcOff);
+    const cv=card.querySelector('.vc-time');
+    if(cv)cv.textContent=fmtTimeShort(lt);
+    const cv2=card.querySelector('.cv-sec');
+    if(cv2)cv2.textContent=':'+pad2(lt.getSeconds());
+    const canvas=card.querySelector('canvas');
+    if(canvas)drawAnalog(canvas,lt.getHours(),lt.getMinutes(),lt.getSeconds(),54);
+  });
+}
+
+function buildDOM(){
+  const container=document.getElementById('zones-container');
+  const grouped={};
+  VENUES.forEach((v,i)=>{
+    if(!grouped[v.zone])grouped[v.zone]=[];
+    grouped[v.zone].push({...v,_idx:i});
+  });
+  ZONE_ORDER.forEach(zone=>{
+    if(!grouped[zone])return;
+    const zl=document.createElement('div');
+    zl.className='zone-label';
+    zl.textContent=zone+'  ·  '+ZONE_DESCS[zone];
+    container.appendChild(zl);
+    const grid=document.createElement('div');
+    grid.className='venues-grid';
+    grouped[zone].forEach(v=>{
+      const card=document.createElement('div');
+      card.className='venue-card';
+      card.dataset.idx=v._idx;
+      const lt=getLocalTime(v.utcOff);
+      const diff=v.utcOff-2;
+      const diffStr=diff<0?diff+'h':'+'+diff+'h';
+      const status=getMatchStatus(v);
+      let badgeHtml='';
+      if(status){
+        if(status.type==='live'){
+          badgeHtml=`<div class="match-badge"><div class="mb-time"><span class="live-dot"></span>LIVE</div><div class="mb-match">${status.match.teams}</div></div>`;
+        } else {
+          badgeHtml=`<div class="match-badge"><div class="mb-time"><span class="upcoming-dot"></span>Heute ${status.meszTime} MESZ</div><div class="mb-match">${status.match.teams}</div></div>`;
+        }
+      }
+      card.innerHTML=`
+        <div class="vc-top">
+          <div class="analog-wrap"><canvas width="54" height="54"></canvas></div>
+          <div class="vc-info">
+            <div class="vc-city">${FLAGS[v.country]} ${v.city}</div>
+            <div class="vc-stadium">${v.stadium}</div>
+            <div class="vc-time">${fmtTimeShort(lt)}<span class="cv-sec" style="font-size:12px;color:var(--color-text-tertiary)">:${pad2(lt.getSeconds())}</span></div>
+            <div class="vc-diff">UTC${v.utcOff>0?'+':''}${v.utcOff} · ${diffStr} zu Wiesb.</div>
+          </div>
+        </div>
+        ${badgeHtml}
+      `;
+      drawAnalog(card.querySelector('canvas'),lt.getHours(),lt.getMinutes(),lt.getSeconds(),54);
+      grid.appendChild(card);
+    });
+    container.appendChild(grid);
+  });
+}
+
+buildDOM();
+setInterval(renderAll,1000);
+</script>
